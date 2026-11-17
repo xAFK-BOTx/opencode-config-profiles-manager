@@ -1,6 +1,9 @@
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { CliError } from "../dist/core/output.js";
-import { currentProfile, profileDir, validateProfileName } from "../dist/core/profile.js";
+import { currentProfile, profileDir, resolveProfile, validateProfileName } from "../dist/core/profile.js";
 import type { Paths } from "../dist/core/paths.js";
 
 const paths: Paths = { bin: "opencode", configDir: "/base", profilesDir: "/base/profiles" };
@@ -26,6 +29,23 @@ describe("validateProfileName", () => {
 describe("profileDir", () => {
   it("строит путь внутри profiles", () => {
     expect(profileDir(paths, "unity")).toBe("/base/profiles/unity");
+  });
+});
+
+describe("resolveProfile", () => {
+  it.skipIf(process.platform === "win32")("разворачивает симлинк профиля", async () => {
+    const base = await mkdtemp(join(tmpdir(), "ocpm-link-"));
+    const real = join(base, "real");
+    await mkdir(real);
+    await writeFile(join(real, "opencode.json"), "{}\n");
+    await mkdir(join(base, "profiles"));
+    await symlink(real, join(base, "profiles", "link"));
+    const profile = await resolveProfile(
+      { bin: "opencode", configDir: base, profilesDir: join(base, "profiles") },
+      "link",
+    );
+    expect(profile.dir).toBe(await realpath(real));
+    await rm(base, { recursive: true, force: true });
   });
 });
 

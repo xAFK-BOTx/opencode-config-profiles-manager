@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, lstatSync, realpathSync } from "node:fs";
 import { readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { isSubpath, samePath, type Paths } from "./paths.js";
@@ -57,8 +57,9 @@ export function hasConfig(dir: string): boolean {
 export async function resolveProfile(paths: Paths, name: string): Promise<Profile> {
   if (name === "default") return { name, dir: paths.configDir, isDefault: true };
   validateProfileName(name);
-  const dir = profileDir(paths, name);
+  let dir = profileDir(paths, name);
   if (!existsSync(dir)) throw new CliError(`Профиль "${name}" не найден`);
+  if (lstatSync(dir).isSymbolicLink()) dir = realpathSync(dir);
   return { name, dir, isDefault: false, manifest: await readManifest(dir) };
 }
 
